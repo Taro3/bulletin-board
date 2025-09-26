@@ -1,0 +1,245 @@
+"use client";
+import React, { useState, useEffect } from "react";
+import axios from "axios";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+
+interface Post {
+  id: number;
+  content: string;
+  author?: string;
+  email?: string;
+  created_at: string;
+}
+
+export default function Home() {
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [newPost, setNewPost] = useState<{ content: string; author?: string; email?: string }>({ content: "", author: "", email: "" });
+  const [loading, setLoading] = useState(true);
+  const [replyModalOpen, setReplyModalOpen] = useState(false);
+  const [replyContent, setReplyContent] = useState("");
+  const [replyAuthor, setReplyAuthor] = useState("");
+  const [replyEmail, setReplyEmail] = useState("");
+  const [popupMessage, setPopupMessage] = useState<{ post: Post; number: string } | null>(null);
+  const [popupPosition, setPopupPosition] = useState<{ x: number; y: number } | null>(null);
+  const [popupImage, setPopupImage] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchPosts();
+  }, []);
+
+  const fetchPosts = async () => {
+    try {
+      const response = await axios.get(`${API_URL}/posts`);
+      setPosts(response.data);
+    } catch (error) {
+      console.error("Error fetching posts:", error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await axios.post(`${API_URL}/posts`, newPost);
+      setNewPost({ content: "", author: "", email: "" });
+      fetchPosts();
+    } catch (error) {
+      alert("投稿に失敗しました");
+    }
+  };
+
+  // メッセージ本文のレンダリング（>>参照、URL、画像、改行対応、hoverポップアップ、画像クリック）
+  const renderMessageContent = (
+    content: string,
+    posts: Post[],
+    setPopupMessage: any,
+    setPopupPosition: any
+  ) => {
+    const regex = /(>>\s*\d{4}|https?:\/\/\S+|\S+\.(?:png|jpg|jpeg|gif))/g;
+    const parts = content.split(regex);
+    const matches = content.match(regex) || [];
+    let matchIdx = 0;
+    const result: React.ReactNode[] = [];
+    parts.forEach((part, i) => {
+      if (part) {
+        part.split(/\r?\n/).forEach((line, idx, arr) => {
+          result.push(<span key={i+"line"+idx}>{line}{idx < arr.length-1 ? <br/> : null}</span>);
+        });
+      }
+      if (matchIdx < matches.length) {
+        const match = matches[matchIdx++];
+        if (/^https?:\/\//.test(match)) {
+          result.push(
+            <a key={i+"url"} href={match} target="_blank" rel="noopener noreferrer" style={{ color: "#2563eb", textDecoration: "underline" }}>{match}</a>
+          );
+        } else if (/\.(png|jpg|jpeg|gif)$/.test(match)) {
+          result.push(
+            <span key={i+"img"} style={{ display: "inline-block", margin: "4px 0" }}>
+              <img src={match} alt="画像" style={{ maxWidth: "120px", maxHeight: "120px", borderRadius: "6px", cursor: "pointer", boxShadow: "0 1px 6px rgba(0,0,0,0.12)" }} onClick={() => setPopupImage(match)} />
+            </span>
+          );
+        } else if (/^>>\s*\d{4}$/.test(match)) {
+          const refNum = match.replace(/>>\s*/, "");
+          const refIdx = posts.findIndex((p, idx) => String(idx+1).padStart(4, "0") === refNum);
+          result.push(
+            <span
+              key={i+"ref"}
+              style={{ color: "#e11d48", background: "#f3f4f6", borderRadius: "4px", padding: "0 4px", cursor: "pointer" }}
+              onMouseEnter={e => {
+                if (refIdx !== -1) {
+                  setPopupMessage({ post: posts[refIdx], number: refNum });
+                  const rect = (e.target as HTMLElement).getBoundingClientRect();
+                  setPopupPosition({ x: rect.right, y: rect.top });
+                }
+              }}
+              onMouseLeave={() => setPopupMessage(null)}
+            >{`>> ${refNum}`}</span>
+          );
+        }
+      }
+    });
+    return result;
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-xl">読み込み中...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <div className="container mx-auto px-4 py-8">
+        <h1 className="text-4xl font-bold text-center mb-8 text-gray-800">掲示板アプリ</h1>
+        {/* 投稿フォーム */}
+        <div className="bg-white rounded-lg shadow-md p-6 mb-8">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="author" className="block text-sm font-medium text-gray-700 mb-1">投稿者</label>
+              <input type="text" id="author" value={newPost.author} onChange={e => setNewPost({ ...newPost, author: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-md" placeholder="未入力可" />
+            </div>
+            <div>
+              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">メールアドレス</label>
+              <input type="text" id="email" value={newPost.email} onChange={e => setNewPost({ ...newPost, email: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-md" placeholder="未入力可" />
+            </div>
+            <div>
+              <label htmlFor="content" className="block text-sm font-medium text-gray-700 mb-1">内容</label>
+              <textarea id="content" rows={4} value={newPost.content} onChange={e => setNewPost({ ...newPost, content: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-md" required />
+            </div>
+            <button type="submit" className="bg-blue-500 text-white px-6 py-2 rounded-md hover:bg-blue-600 transition duration-200">投稿する</button>
+          </form>
+        </div>
+        {/* 投稿一覧 */}
+        <div className="space-y-6">
+          {posts.length === 0 ? (
+            <div className="text-center text-gray-500 py-8">まだ投稿がありません</div>
+          ) : (
+            posts.slice(-10).map((post, index) => {
+              const messageNumber = posts.findIndex(p => p.id === post.id) + 1;
+              return (
+                <div key={post.id} className="bg-white rounded-lg shadow-md post-card p-6">
+                  {/* メタ情報（メッセージ番号、投稿者、メール、日時） */}
+                  <div className="flex mb-4" style={{ display: 'flex', fontSize: '11px', gap: '0.5em', color: '#1e3a8a' }}>
+                    <div>{String(messageNumber).padStart(4, '0')}</div>
+                    <div>{post.author || '名無しさん'}</div>
+                    <div>{post.email || ''}</div>
+                    <div>{(() => {
+                      const date = new Date(post.created_at);
+                      const dateStr = date.toLocaleDateString('ja-JP');
+                      const timeStr = date.toLocaleTimeString('ja-JP');
+                      const dayOfWeek = date.toLocaleDateString('ja-JP', { weekday: 'short' });
+                      return `${dateStr}(${dayOfWeek}) ${timeStr}`;
+                    })()}</div>
+                  </div>
+                  {/* 本文（URL・画像・>>参照変換） */}
+                  <div className="text-gray-800 leading-relaxed" style={{ fontSize: '14px', position: 'relative' }}>
+                    {renderMessageContent(post.content, posts, setPopupMessage, setPopupPosition)}
+                  </div>
+                  {/* 画像ポップアップ */}
+                  {popupImage && (
+                    <div style={{ position: 'fixed', left: 0, top: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,0.3)', zIndex: 5000, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setPopupImage(null)}>
+                      <img src={popupImage} alt="画像" style={{ maxWidth: '80vw', maxHeight: '80vh', borderRadius: '12px', boxShadow: '0 2px 16px rgba(0,0,0,0.25)' }} />
+                    </div>
+                  )}
+                  {/* リプライアイコン */}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', marginTop: '8px', minHeight: '24px' }}>
+                    <button type="button" style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', height: '20px', marginLeft: '0px' }} title="リプライ"
+                      onClick={() => {
+                        setReplyContent(`>> ${String(messageNumber).padStart(4, '0')}` + '\\n');
+                        setReplyAuthor('');
+                        setReplyEmail('');
+                        setReplyModalOpen(true);
+                      }}
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" style={{ display: 'block' }}>
+                        <path d="M14 10H6M6 10l3-3M6 10l3 3" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+        {/* リプライモーダル */}
+        {replyModalOpen && (
+          <div style={{ position: 'fixed', left: 0, top: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,0.2)', zIndex: 6000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ background: '#fff', borderRadius: '10px', padding: '32px', minWidth: '320px', boxShadow: '0 2px 16px rgba(0,0,0,0.18)' }}>
+              <div style={{ fontSize: '16px', fontWeight: 'bold', marginBottom: '12px', color: '#2563eb' }}>返信</div>
+              <textarea value={replyContent} onChange={e => setReplyContent(e.target.value)} style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px', fontSize: '14px', marginBottom: '16px' }} autoFocus />
+              <input type="text" value={replyAuthor} onChange={e => setReplyAuthor(e.target.value)} placeholder="投稿者（未入力可）" style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px', fontSize: '14px', marginBottom: '8px' }} />
+              <input type="text" value={replyEmail} onChange={e => setReplyEmail(e.target.value)} placeholder="メールアドレス（未入力可）" style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px', fontSize: '14px', marginBottom: '16px' }} />
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                <button type="button" onClick={() => setReplyModalOpen(false)} style={{ padding: '6px 16px', borderRadius: '4px', border: 'none', background: '#eee', color: '#333', cursor: 'pointer' }}>キャンセル</button>
+                <button type="button" onClick={async () => {
+                  try {
+                    await axios.post(`${API_URL}/posts`, {
+                      content: replyContent,
+                      author: replyAuthor,
+                      email: replyEmail
+                    });
+                    setReplyModalOpen(false);
+                    setReplyContent("");
+                    setReplyAuthor("");
+                    setReplyEmail("");
+                    fetchPosts();
+                  } catch (error) {
+                    alert("投稿に失敗しました");
+                  }
+                }} style={{ padding: '6px 16px', borderRadius: '4px', border: 'none', background: '#2563eb', color: '#fff', cursor: 'pointer' }}>書き込む</button>
+              </div>
+            </div>
+          </div>
+        )}
+        {/* >>参照ポップアップ（画面全体で一箇所だけ） */}
+        {popupMessage && popupMessage.post && popupPosition && (
+          <div style={{
+            position: 'fixed',
+            left: popupPosition.x + 12,
+            top: popupPosition.y + 12,
+            background: '#fff',
+            border: '1px solid #d1d5db',
+            borderRadius: '6px',
+            boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
+            padding: '12px',
+            minWidth: '220px',
+            zIndex: 3000,
+            pointerEvents: 'none'
+          }}>
+            <div style={{ fontSize: '13px', color: '#2563eb', marginBottom: '6px', display: 'flex', gap: '0.7em', alignItems: 'center', flexWrap: 'wrap' }}>
+              <span>No.{popupMessage.number}</span>
+              <span>{popupMessage.post.author || '名無しさん'}</span>
+              <span>{popupMessage.post.email || ''}</span>
+              <span>{new Date(popupMessage.post.created_at).toLocaleString('ja-JP')}</span>
+            </div>
+            <div style={{ fontSize: '14px', color: '#222' }}>{renderMessageContent(popupMessage.post.content, posts, setPopupMessage, setPopupPosition)}</div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

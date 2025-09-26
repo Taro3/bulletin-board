@@ -1,0 +1,56 @@
+services:
+  # PostgreSQL Database
+  db:
+    image: postgres:15
+    container_name: bulletin_board_db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: bulletin_board
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - bulletin_board_network
+
+  # FastAPI Backend
+  api:
+    build: ./backend
+    container_name: bulletin_board_api
+    environment:
+      - DATABASE_URL=postgresql://postgres:password@db:5432/bulletin_board
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    volumes:
+      - ./backend:/app
+    networks:
+      - bulletin_board_network
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+
+  # Next.js Frontend
+  frontend:
+    build: ./frontend
+    container_name: bulletin_board_frontend
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    networks:
+      - bulletin_board_network
+    command: npm run dev
+
+volumes:
+  postgres_data:
+
+networks:
+  bulletin_board_network:
+    driver: bridge

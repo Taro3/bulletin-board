@@ -1,0 +1,104 @@
+/*
+ * 掲示板アプリケーション - グローバルスタイル
+ * 
+ * このファイルは、Next.js掲示板アプリケーション全体で使用される
+ * 基本的なスタイルとCSS変数を定義しています。
+ * 
+ * 主な機能:
+ * - ライト/ダークテーマの自動切り替え
+ * - レスポンシブデザインの基盤設定
+ * - 全ページ共通のリセットCSS
+ */
+
+/* === CSS カスタムプロパティ（変数）定義 === */
+:root {
+  /* ライトテーマ用の色定義 */
+  --foreground-rgb: 0, 0, 0;        /* 黒色（テキスト用） */
+  --background-start-rgb: 214, 219, 220; /* グラデーション開始色（薄いグレー） */
+  --background-end-rgb: 255, 255, 255;   /* グラデーション終了色（白） */
+  
+  /* 投稿カードの枠線色（ライトモード固定） */
+  --post-border-color: #d1d5db;     /* やや暗いグレー */
+}
+
+/* === ダークモード設定を無効化してライトモード固定 === */
+/* 
+@media (prefers-color-scheme: dark) {
+  :root {
+    --foreground-rgb: 255, 255, 255;
+    --background-start-rgb: 0, 0, 0;
+    --background-end-rgb: 0, 0, 0;
+    --post-border-color: #374151;
+  }
+}
+*/
+
+/* === ボディ要素のスタイル === */
+body {
+  /* CSS変数を使用したテキスト色の設定 */
+  color: rgb(var(--foreground-rgb));
+  
+  /* 縦方向のグラデーション背景 */
+  /* 上部は透明から始まり、下部にかけて指定色へ変化 */
+  background: linear-gradient(
+      to bottom,                        /* グラデーションの方向 */
+      transparent,                      /* 開始: 透明 */
+      rgb(var(--background-end-rgb))    /* 終了: 終了色 */
+    )
+    rgb(var(--background-start-rgb));   /* ベース色: 開始色 */
+}
+
+/* === 全要素に対する基本リセット === */
+* {
+  /* ボックスサイズ計算方法を統一 */
+  /* padding と border を width/height に含める */
+  box-sizing: border-box;
+  
+  /* デフォルトの padding と margin を削除 */
+  /* ブラウザ間の表示差異を解消 */
+  padding: 0;
+  margin: 0;
+}
+
+/* === HTML・ボディ要素の基本設定 === */
+html,
+body {
+  /* 最大幅をビューポート幅に制限 */
+  max-width: 100vw;
+  
+  /* 横スクロールバーの非表示 */
+  /* レスポンシブデザインでのはみ出しを防止 */
+  overflow-x: hidden;
+}
+
+/* === リンク要素のスタイル === */
+a {
+  /* リンクの色を親要素から継承 */
+  /* デフォルトの青色リンクをリセット */
+  color: inherit;
+  
+  /* アンダーラインの削除 */
+  /* モダンなデザインに合わせた設定 */
+  text-decoration: none;
+}
+
+/* === HTMLのcolor-schemeをライトモードに固定 === */
+html {
+  /* 常にライトカラースキームを使用 */
+  color-scheme: light;
+}
+
+/* === ダークモード時のHTML要素設定を無効化 === */
+/* 
+@media (prefers-color-scheme: dark) {
+  html {
+    color-scheme: dark;
+  }
+}
+*/
+
+/* === 投稿カード用のテーマ対応スタイル === */
+.post-card {
+  /* CSS変数を使用してテーマに応じた枠線色を適用 */
+  border: 1px solid var(--post-border-color);
+}
