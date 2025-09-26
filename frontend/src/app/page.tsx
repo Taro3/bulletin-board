@@ -13,6 +13,7 @@ interface Post {
 }
 
 export default function Home() {
+  // ...useState群...
   const [posts, setPosts] = useState<Post[]>([]);
   const [newPost, setNewPost] = useState<{ content: string; author?: string; email?: string }>({ content: "", author: "", email: "" });
   const [loading, setLoading] = useState(true);
@@ -20,9 +21,20 @@ export default function Home() {
   const [replyContent, setReplyContent] = useState("");
   const [replyAuthor, setReplyAuthor] = useState("");
   const [replyEmail, setReplyEmail] = useState("");
-  const [popupMessage, setPopupMessage] = useState<{ post: Post; number: string } | null>(null);
+  const [popupMessages, setPopupMessages] = useState<Array<{ post: Post; number: string; position: { x: number; y: number } }>>([]);
   const [popupPosition, setPopupPosition] = useState<{ x: number; y: number } | null>(null);
   const [popupImage, setPopupImage] = useState<string | null>(null);
+  const [popupHovered, setPopupHovered] = useState(false);
+
+  // replyModalOpen宣言後にuseEffectを移動
+  const replyContentRef = React.useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (replyModalOpen && replyContentRef.current) {
+      const el = replyContentRef.current;
+      el.focus();
+      el.selectionStart = el.selectionEnd = el.value.length;
+    }
+  }, [replyModalOpen]);
 
   useEffect(() => {
     fetchPosts();
@@ -55,7 +67,8 @@ export default function Home() {
     content: string,
     posts: Post[],
     setPopupMessage: any,
-    setPopupPosition: any
+    setPopupPosition: any,
+    appendPopup: boolean = false
   ) => {
     const regex = /(>>\s*\d{4}|https?:\/\/\S+|\S+\.(?:png|jpg|jpeg|gif))/g;
     const matches = Array.from(content.matchAll(regex));
@@ -108,18 +121,20 @@ export default function Home() {
             key={i+"ref"}
             style={{ color: "#e11d48", background: "#f3f4f6", borderRadius: "4px", padding: "0 4px", cursor: "pointer" }}
             onMouseEnter={e => {
-              // デバッグ用console.log追加
-              // refIdx, refNum, posts[refIdx]の値を確認
-              console.log('onMouseEnter', { refIdx, refNum, post: posts[refIdx] });
+              setPopupHovered(true);
               if (refIdx !== -1) {
-                setPopupMessage({ post: posts[refIdx], number: refNum });
                 const rect = (e.target as HTMLElement).getBoundingClientRect();
-                setPopupPosition({ x: rect.right, y: rect.top });
+                if (appendPopup) {
+                  setPopupMessages((prev: any) => [
+                    ...prev,
+                    { post: posts[refIdx], number: refNum, position: { x: rect.right, y: rect.top } }
+                  ]);
+                } else {
+                  setPopupMessages([
+                    { post: posts[refIdx], number: refNum, position: { x: rect.right, y: rect.top } }
+                  ]);
+                }
               }
-            }}
-            onMouseLeave={() => {
-              console.log('onMouseLeave');
-              setPopupMessage(null);
             }}
           >{`>> ${refNum}`}</span>
         );
@@ -144,6 +159,13 @@ export default function Home() {
     ];
     return result;
   };
+
+  useEffect(() => {
+    if (popupMessages.length > 0 && !popupHovered) {
+      // どのポップアップにもマウスが乗っていない場合のみ全て閉じる
+      setPopupMessages([]);
+    }
+  }, [popupMessages, popupHovered]);
 
   if (loading) {
     return (
@@ -179,7 +201,7 @@ export default function Home() {
                   </div>
                   {/* 本文（URL・画像・>>参照変換） */}
                   <div className="text-gray-800 leading-relaxed" style={{ fontSize: '14px', position: 'relative' }}>
-                    {renderMessageContent(post.content, posts, setPopupMessage, setPopupPosition)}
+                    {renderMessageContent(post.content, posts, setPopupMessages, setPopupPosition, false)}
                   </div>
                   {/* 画像ポップアップダイアログ */}
                   {popupImage && (
@@ -231,7 +253,13 @@ export default function Home() {
               <div style={{ fontSize: '16px', fontWeight: 'bold', marginBottom: '12px', color: '#2563eb' }}>返信</div>
               <input type="text" value={replyAuthor} onChange={e => setReplyAuthor(e.target.value)} placeholder="投稿者（未入力可）" style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px', fontSize: '14px', marginBottom: '8px' }} />
               <input type="text" value={replyEmail} onChange={e => setReplyEmail(e.target.value)} placeholder="メールアドレス（未入力可）" style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px', fontSize: '14px', marginBottom: '16px' }} />
-              <textarea value={replyContent} onChange={e => setReplyContent(e.target.value)} style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px', fontSize: '14px', marginBottom: '16px' }} autoFocus />
+              <textarea
+                ref={replyContentRef}
+                value={replyContent}
+                onChange={e => setReplyContent(e.target.value)}
+                style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px', fontSize: '14px', marginBottom: '16px' }}
+                autoFocus
+              />
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
                 <button type="button" onClick={() => setReplyModalOpen(false)} style={{ padding: '6px 16px', borderRadius: '4px', border: 'none', background: '#eee', color: '#333', cursor: 'pointer' }}>キャンセル</button>
                 <button type="button" onClick={async () => {
@@ -255,29 +283,34 @@ export default function Home() {
           </div>
         )}
         {/* >>参照ポップアップ（画面全体で一箇所だけ） */}
-        {popupMessage && popupMessage.post && popupPosition && (
-          <div style={{
-            position: 'fixed',
-            left: popupPosition.x + 12,
-            top: popupPosition.y + 12,
-            background: '#fff',
-            border: '1px solid #d1d5db',
-            borderRadius: '6px',
-            boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
-            padding: '12px',
-            minWidth: '220px',
-            zIndex: 3000,
-            pointerEvents: 'none'
-          }}>
+        {popupMessages.map((msg, idx) => (
+          <div
+            key={"popup-"+idx}
+            style={{
+              position: 'fixed',
+              left: msg.position.x + 12,
+              top: msg.position.y + 12,
+              background: '#fff',
+              border: '1px solid #d1d5db',
+              borderRadius: '6px',
+              boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
+              padding: '12px',
+              minWidth: '220px',
+              zIndex: 3000 + idx,
+              pointerEvents: 'auto'
+            }}
+            onMouseEnter={() => setPopupHovered(true)}
+            onMouseLeave={() => setPopupHovered(false)}
+          >
             <div style={{ fontSize: '13px', color: '#2563eb', marginBottom: '6px', display: 'flex', gap: '0.7em', alignItems: 'center', flexWrap: 'wrap' }}>
-              <span>No.{popupMessage.number}</span>
-              <span>{popupMessage.post.author || '名無しさん'}</span>
-              <span>{popupMessage.post.email || ''}</span>
-              <span>{new Date(popupMessage.post.created_at).toLocaleString('ja-JP')}</span>
+              <span>No.{msg.number}</span>
+              <span>{msg.post.author || '名無しさん'}</span>
+              <span>{msg.post.email || ''}</span>
+              <span>{new Date(msg.post.created_at).toLocaleString('ja-JP')}</span>
             </div>
-            <div style={{ fontSize: '14px', color: '#222' }}>{renderMessageContent(popupMessage.post.content, posts, setPopupMessage, setPopupPosition)}</div>
+            <div style={{ fontSize: '14px', color: '#222' }}>{renderMessageContent(msg.post.content, posts, setPopupMessages, setPopupPosition, true)}</div>
           </div>
-        )}
+        ))}
       </div>
     </div>
   );
