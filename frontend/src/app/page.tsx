@@ -58,21 +58,26 @@ export default function Home() {
     setPopupPosition: any
   ) => {
     const regex = /(>>\s*\d{4}|https?:\/\/\S+|\S+\.(?:png|jpg|jpeg|gif))/g;
-  const matches = Array.from(content.matchAll(regex));
+    const matches = Array.from(content.matchAll(regex));
     let lastIndex = 0;
-    const result: React.ReactNode[] = [];
+  const result: React.ReactNode[] = [];
+  const imageThumbs: React.ReactNode[] = [];
+  const imageUrls: string[] = [];
     matches.forEach((match, i) => {
       // 前のテキスト部分
       if (match.index! > lastIndex) {
         const text = content.slice(lastIndex, match.index);
         text.split(/\r?\n/).forEach((line, idx, arr) => {
-          if (line) result.push(<span key={i+"line"+idx}>{line}{idx < arr.length-1 ? <br/> : null}</span>);
+          result.push(<React.Fragment key={i+"line"+idx}>{line}{idx < arr.length-1 ? <br /> : null}</React.Fragment>);
         });
       }
       const value = match[0];
       if (/^https?:\/+/.test(value) && /\.(png|jpg|jpeg|gif)$/.test(value)) {
-        // 画像URLは画像プレビュー＋リンククリックでモーダル表示
+        // 画像URLは本文内にaタグで表示し、サムネイルは下部に格納
         result.push(
+          <a key={i+"imgurl"} href={value} target="_blank" rel="noopener noreferrer" style={{ color: "#2563eb", textDecoration: "underline", wordBreak: "break-all", marginRight: "8px" }}>{value}</a>
+        );
+        imageThumbs.push(
           <span key={i+"img"} style={{ display: "inline-block", margin: "4px 0" }}>
             <img
               src={value}
@@ -103,13 +108,19 @@ export default function Home() {
             key={i+"ref"}
             style={{ color: "#e11d48", background: "#f3f4f6", borderRadius: "4px", padding: "0 4px", cursor: "pointer" }}
             onMouseEnter={e => {
+              // デバッグ用console.log追加
+              // refIdx, refNum, posts[refIdx]の値を確認
+              console.log('onMouseEnter', { refIdx, refNum, post: posts[refIdx] });
               if (refIdx !== -1) {
                 setPopupMessage({ post: posts[refIdx], number: refNum });
                 const rect = (e.target as HTMLElement).getBoundingClientRect();
                 setPopupPosition({ x: rect.right, y: rect.top });
               }
             }}
-            onMouseLeave={() => setPopupMessage(null)}
+            onMouseLeave={() => {
+              console.log('onMouseLeave');
+              setPopupMessage(null);
+            }}
           >{`>> ${refNum}`}</span>
         );
       }
@@ -119,9 +130,18 @@ export default function Home() {
     if (lastIndex < content.length) {
       const text = content.slice(lastIndex);
       text.split(/\r?\n/).forEach((line, idx, arr) => {
-        if (line) result.push(<span key={"endline"+idx}>{line}{idx < arr.length-1 ? <br/> : null}</span>);
+        result.push(<React.Fragment key={"endline"+idx}>{line}{idx < arr.length-1 ? <br /> : null}</React.Fragment>);
       });
     }
+    // 本文（画像URL含む）→サムネイルの順で表示
+    return [
+      <div key="message-body">{result}</div>,
+      imageThumbs.length > 0 && (
+        <div key="thumbs-row" style={{ display: "flex", gap: "12px", marginTop: "8px", flexWrap: "wrap" }}>
+          {imageThumbs}
+        </div>
+      )
+    ];
     return result;
   };
 
@@ -209,9 +229,9 @@ export default function Home() {
           <div style={{ position: 'fixed', left: 0, top: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,0.2)', zIndex: 6000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <div style={{ background: '#fff', borderRadius: '10px', padding: '32px', minWidth: '320px', boxShadow: '0 2px 16px rgba(0,0,0,0.18)' }}>
               <div style={{ fontSize: '16px', fontWeight: 'bold', marginBottom: '12px', color: '#2563eb' }}>返信</div>
-              <textarea value={replyContent} onChange={e => setReplyContent(e.target.value)} style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px', fontSize: '14px', marginBottom: '16px' }} autoFocus />
               <input type="text" value={replyAuthor} onChange={e => setReplyAuthor(e.target.value)} placeholder="投稿者（未入力可）" style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px', fontSize: '14px', marginBottom: '8px' }} />
               <input type="text" value={replyEmail} onChange={e => setReplyEmail(e.target.value)} placeholder="メールアドレス（未入力可）" style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px', fontSize: '14px', marginBottom: '16px' }} />
+              <textarea value={replyContent} onChange={e => setReplyContent(e.target.value)} style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px', fontSize: '14px', marginBottom: '16px' }} autoFocus />
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
                 <button type="button" onClick={() => setReplyModalOpen(false)} style={{ padding: '6px 16px', borderRadius: '4px', border: 'none', background: '#eee', color: '#333', cursor: 'pointer' }}>キャンセル</button>
                 <button type="button" onClick={async () => {
