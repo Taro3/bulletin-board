@@ -58,48 +58,70 @@ export default function Home() {
     setPopupPosition: any
   ) => {
     const regex = /(>>\s*\d{4}|https?:\/\/\S+|\S+\.(?:png|jpg|jpeg|gif))/g;
-    const parts = content.split(regex);
-    const matches = content.match(regex) || [];
-    let matchIdx = 0;
+  const matches = Array.from(content.matchAll(regex));
+    let lastIndex = 0;
     const result: React.ReactNode[] = [];
-    parts.forEach((part, i) => {
-      if (part) {
-        part.split(/\r?\n/).forEach((line, idx, arr) => {
-          result.push(<span key={i+"line"+idx}>{line}{idx < arr.length-1 ? <br/> : null}</span>);
+    matches.forEach((match, i) => {
+      // 前のテキスト部分
+      if (match.index! > lastIndex) {
+        const text = content.slice(lastIndex, match.index);
+        text.split(/\r?\n/).forEach((line, idx, arr) => {
+          if (line) result.push(<span key={i+"line"+idx}>{line}{idx < arr.length-1 ? <br/> : null}</span>);
         });
       }
-      if (matchIdx < matches.length) {
-        const match = matches[matchIdx++];
-        if (/^https?:\/\//.test(match)) {
-          result.push(
-            <a key={i+"url"} href={match} target="_blank" rel="noopener noreferrer" style={{ color: "#2563eb", textDecoration: "underline" }}>{match}</a>
-          );
-        } else if (/\.(png|jpg|jpeg|gif)$/.test(match)) {
-          result.push(
-            <span key={i+"img"} style={{ display: "inline-block", margin: "4px 0" }}>
-              <img src={match} alt="画像" style={{ maxWidth: "120px", maxHeight: "120px", borderRadius: "6px", cursor: "pointer", boxShadow: "0 1px 6px rgba(0,0,0,0.12)" }} onClick={() => setPopupImage(match)} />
-            </span>
-          );
-        } else if (/^>>\s*\d{4}$/.test(match)) {
-          const refNum = match.replace(/>>\s*/, "");
-          const refIdx = posts.findIndex((p, idx) => String(idx+1).padStart(4, "0") === refNum);
-          result.push(
-            <span
-              key={i+"ref"}
-              style={{ color: "#e11d48", background: "#f3f4f6", borderRadius: "4px", padding: "0 4px", cursor: "pointer" }}
-              onMouseEnter={e => {
-                if (refIdx !== -1) {
-                  setPopupMessage({ post: posts[refIdx], number: refNum });
-                  const rect = (e.target as HTMLElement).getBoundingClientRect();
-                  setPopupPosition({ x: rect.right, y: rect.top });
-                }
+      const value = match[0];
+      if (/^https?:\/+/.test(value) && /\.(png|jpg|jpeg|gif)$/.test(value)) {
+        // 画像URLは画像プレビュー＋リンククリックでモーダル表示
+        result.push(
+          <span key={i+"img"} style={{ display: "inline-block", margin: "4px 0" }}>
+            <img
+              src={value}
+              alt="画像"
+              style={{
+                maxWidth: "96px",
+                maxHeight: "96px",
+                objectFit: "contain",
+                borderRadius: "6px",
+                cursor: "pointer",
+                boxShadow: "0 1px 6px rgba(0,0,0,0.12)",
+                border: "2px solid #2563eb"
               }}
-              onMouseLeave={() => setPopupMessage(null)}
-            >{`>> ${refNum}`}</span>
-          );
-        }
+              onClick={() => setPopupImage(value)}
+            />
+          </span>
+        );
+      } else if (/^https?:\/+/.test(value)) {
+        // 通常URLはリンクのみ
+        result.push(
+          <a key={i+"url"} href={value} target="_blank" rel="noopener noreferrer" style={{ color: "#2563eb", textDecoration: "underline" }}>{value}</a>
+        );
+      } else if (/^>>\s*\d{4}$/.test(value)) {
+        const refNum = value.replace(/>>\s*/, "");
+        const refIdx = posts.findIndex((p, idx) => String(idx+1).padStart(4, "0") === refNum);
+        result.push(
+          <span
+            key={i+"ref"}
+            style={{ color: "#e11d48", background: "#f3f4f6", borderRadius: "4px", padding: "0 4px", cursor: "pointer" }}
+            onMouseEnter={e => {
+              if (refIdx !== -1) {
+                setPopupMessage({ post: posts[refIdx], number: refNum });
+                const rect = (e.target as HTMLElement).getBoundingClientRect();
+                setPopupPosition({ x: rect.right, y: rect.top });
+              }
+            }}
+            onMouseLeave={() => setPopupMessage(null)}
+          >{`>> ${refNum}`}</span>
+        );
       }
+      lastIndex = match.index! + value.length;
     });
+    // 最後のテキスト部分
+    if (lastIndex < content.length) {
+      const text = content.slice(lastIndex);
+      text.split(/\r?\n/).forEach((line, idx, arr) => {
+        if (line) result.push(<span key={"endline"+idx}>{line}{idx < arr.length-1 ? <br/> : null}</span>);
+      });
+    }
     return result;
   };
 
@@ -139,10 +161,12 @@ export default function Home() {
                   <div className="text-gray-800 leading-relaxed" style={{ fontSize: '14px', position: 'relative' }}>
                     {renderMessageContent(post.content, posts, setPopupMessage, setPopupPosition)}
                   </div>
-                  {/* 画像ポップアップ */}
+                  {/* 画像ポップアップダイアログ */}
                   {popupImage && (
-                    <div style={{ position: 'fixed', left: 0, top: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,0.3)', zIndex: 5000, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setPopupImage(null)}>
-                      <img src={popupImage} alt="画像" style={{ maxWidth: '80vw', maxHeight: '80vh', borderRadius: '12px', boxShadow: '0 2px 16px rgba(0,0,0,0.25)' }} />
+                    <div style={{ position: 'fixed', left: 0, top: 0, width: '100vw', height: '100vh', background: 'rgba(0,0,0,0.35)', zIndex: 5000, display: 'flex', alignItems: 'center', justifyContent: 'center' }} onClick={() => setPopupImage(null)}>
+                      <div style={{ position: 'relative', background: '#fff', borderRadius: '14px', boxShadow: '0 4px 32px rgba(0,0,0,0.22)', padding: '24px', maxWidth: '90vw', maxHeight: '90vh', display: 'flex', flexDirection: 'column', alignItems: 'center' }} onClick={e => e.stopPropagation()}>
+                        <img src={popupImage} alt="画像" style={{ borderRadius: '8px', maxWidth: '80vw', maxHeight: '70vh', boxShadow: '0 2px 16px rgba(0,0,0,0.18)', background: '#fff' }} />
+                      </div>
                     </div>
                   )}
                   {/* リプライアイコン */}
