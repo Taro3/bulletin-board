@@ -283,47 +283,43 @@ export default function Home() {
           </div>
         )}
         {/* >>参照ポップアップ（画面全体で一箇所だけ） */}
-        {popupMessages.map((msg, idx) => (
-          ((msg, idx) => {
-            const popupWidth = 260;
-            const popupHeight = 120;
-            let left = msg.position.x + 12;
-            let top = msg.position.y + 12;
-            if (typeof window !== 'undefined') {
-              left = Math.min(left, window.innerWidth - popupWidth - 8);
-              top = Math.min(top, window.innerHeight - popupHeight - 8);
-            }
-            return (
-              <div
-                key={"popup-"+idx}
-                style={{
-                  position: 'fixed',
-                  left,
-                  top,
-                  background: '#fff',
-                  border: '1px solid #d1d5db',
-                  borderRadius: '6px',
-                  boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
-                  padding: '12px',
-                  minWidth: '220px',
-                  maxWidth: '90vw',
-                  zIndex: 3000 + idx,
-                  pointerEvents: 'auto'
-                }}
-                onMouseEnter={() => setPopupHovered(true)}
-                onMouseLeave={() => setPopupHovered(false)}
-              >
-                <div style={{ fontSize: '13px', color: '#2563eb', marginBottom: '6px', display: 'flex', gap: '0.7em', alignItems: 'center', flexWrap: 'wrap' }}>
-                  <span>No.{msg.number}</span>
-                  <span>{msg.post.author || '名無しさん'}</span>
-                  <span>{msg.post.email || ''}</span>
-                  <span>{new Date(msg.post.created_at).toLocaleString('ja-JP')}</span>
-                </div>
-                <div style={{ fontSize: '14px', color: '#222' }}>{renderMessageContent(msg.post.content, posts, setPopupMessages, setPopupPosition, true)}</div>
+        {typeof window !== 'undefined' && popupMessages.map((msg, idx) => {
+          const popupWidth = 260;
+          const popupHeight = 120;
+          let left = msg.position.x + 12;
+          let top = msg.position.y + 12;
+          left = Math.min(left, window.innerWidth - popupWidth - 8);
+          top = Math.min(top, window.innerHeight - popupHeight - 8);
+          return (
+            <div
+              key={"popup-"+idx}
+              style={{
+                position: 'fixed',
+                left,
+                top,
+                background: '#fff',
+                border: '1px solid #d1d5db',
+                borderRadius: '6px',
+                boxShadow: '0 2px 8px rgba(0,0,0,0.12)',
+                padding: '12px',
+                minWidth: '220px',
+                maxWidth: '90vw',
+                zIndex: 3000 + idx,
+                pointerEvents: 'auto'
+              }}
+              onMouseEnter={() => setPopupHovered(true)}
+              onMouseLeave={() => setPopupHovered(false)}
+            >
+              <div style={{ fontSize: '13px', color: '#2563eb', marginBottom: '6px', display: 'flex', gap: '0.7em', alignItems: 'center', flexWrap: 'wrap' }}>
+                <span>No.{msg.number}</span>
+                <span>{msg.post.author || '名無しさん'}</span>
+                <span>{msg.post.email || ''}</span>
+                <span>{new Date(msg.post.created_at).toLocaleString('ja-JP')}</span>
               </div>
-            );
-          })(msg, idx)
-        ))}
+              <div style={{ fontSize: '14px', color: '#222' }}>{renderMessageContent(msg.post.content, posts, setPopupMessages, setPopupPosition, true)}</div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

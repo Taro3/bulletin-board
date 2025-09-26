@@ -35,9 +35,10 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    // 日本語サイトであることをブラウザに明示
     <html lang="ja">
-      {/* Interフォントを全体に適用し、子コンポーネントをレンダリング */}
+      <head>
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+      </head>
       <body className={inter.className}>{children}</body>
     </html>
   )
