@@ -113,33 +113,19 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className="container mx-auto px-4 py-8">
+      <div className="container mx-auto px-4 py-8 flex flex-col min-h-screen">
         <h1 className="text-4xl font-bold text-center mb-8 text-gray-800">掲示板アプリ</h1>
-        {/* 投稿フォーム */}
-        <div className="bg-white rounded-lg shadow-md p-6 mb-8">
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label htmlFor="author" className="block text-sm font-medium text-gray-700 mb-1">投稿者</label>
-              <input type="text" id="author" value={newPost.author} onChange={e => setNewPost({ ...newPost, author: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-md" placeholder="未入力可" />
-            </div>
-            <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">メールアドレス</label>
-              <input type="text" id="email" value={newPost.email} onChange={e => setNewPost({ ...newPost, email: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-md" placeholder="未入力可" />
-            </div>
-            <div>
-              <label htmlFor="content" className="block text-sm font-medium text-gray-700 mb-1">内容</label>
-              <textarea id="content" rows={4} value={newPost.content} onChange={e => setNewPost({ ...newPost, content: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-md" required />
-            </div>
-            <button type="submit" className="bg-blue-500 text-white px-6 py-2 rounded-md hover:bg-blue-600 transition duration-200">投稿する</button>
-          </form>
-        </div>
         {/* 投稿一覧 */}
-        <div className="space-y-6">
+        <div className="space-y-6 flex-1">
           {posts.length === 0 ? (
             <div className="text-center text-gray-500 py-8">まだ投稿がありません</div>
           ) : (
             posts.slice(-10).map((post, index) => {
               const messageNumber = posts.findIndex(p => p.id === post.id) + 1;
+              const date = new Date(post.created_at);
+              const dateStr = date.toLocaleDateString('ja-JP');
+              const timeStr = date.toLocaleTimeString('ja-JP');
+              const dayOfWeek = date.toLocaleDateString('ja-JP', { weekday: 'short' });
               return (
                 <div key={post.id} className="bg-white rounded-lg shadow-md post-card p-6">
                   {/* メタ情報（メッセージ番号、投稿者、メール、日時） */}
@@ -147,13 +133,7 @@ export default function Home() {
                     <div>{String(messageNumber).padStart(4, '0')}</div>
                     <div>{post.author || '名無しさん'}</div>
                     <div>{post.email || ''}</div>
-                    <div>{(() => {
-                      const date = new Date(post.created_at);
-                      const dateStr = date.toLocaleDateString('ja-JP');
-                      const timeStr = date.toLocaleTimeString('ja-JP');
-                      const dayOfWeek = date.toLocaleDateString('ja-JP', { weekday: 'short' });
-                      return `${dateStr}(${dayOfWeek}) ${timeStr}`;
-                    })()}</div>
+                    <div>{`${dateStr}(${dayOfWeek}) ${timeStr}`}</div>
                   </div>
                   {/* 本文（URL・画像・>>参照変換） */}
                   <div className="text-gray-800 leading-relaxed" style={{ fontSize: '14px', position: 'relative' }}>
@@ -169,7 +149,7 @@ export default function Home() {
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', marginTop: '8px', minHeight: '24px' }}>
                     <button type="button" style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, display: 'flex', alignItems: 'center', height: '20px', marginLeft: '0px' }} title="リプライ"
                       onClick={() => {
-                        setReplyContent(`>> ${String(messageNumber).padStart(4, '0')}` + '\\n');
+                        setReplyContent(`>> ${String(messageNumber).padStart(4, '0')}` + '\n');
                         setReplyAuthor('');
                         setReplyEmail('');
                         setReplyModalOpen(true);
@@ -184,6 +164,21 @@ export default function Home() {
               );
             })
           )}
+        </div>
+        {/* 投稿フォーム（投稿者・メールアドレス・内容） 1つだけ表示：画面の一番下 */}
+        <div className="bg-white rounded-lg shadow-md p-6 mt-8">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <input type="text" id="author" value={newPost.author || ""} onChange={e => setNewPost({ ...newPost, author: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-md" placeholder="投稿者" />
+            </div>
+            <div>
+              <input type="text" id="email" value={newPost.email || ""} onChange={e => setNewPost({ ...newPost, email: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-md" placeholder="メールアドレス" />
+            </div>
+            <div>
+              <textarea id="content" rows={4} value={newPost.content || ""} onChange={e => setNewPost({ ...newPost, content: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-md" required placeholder="内容" />
+            </div>
+            <button type="submit" className="bg-blue-500 text-white px-6 py-2 rounded-md hover:bg-blue-600 transition duration-200">書き込む</button>
+          </form>
         </div>
         {/* リプライモーダル */}
         {replyModalOpen && (
